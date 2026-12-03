@@ -1,0 +1,12 @@
+{
+  "appId": "com.green7ai.app",
+  "appName": "Green7AI",
+  "webDir": "www",
+  "server": {
+    "url": "https://green7ai.onrender.com",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
