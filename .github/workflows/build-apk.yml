@@ -24,10 +24,49 @@ jobs:
           java-version: '17'
 
       - name: Install Capacitor dependencies
-        run: npm ci || npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Ensure Capacitor config and webDir exist
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          let webDir = 'www';
+          if (fs.existsSync('public')) webDir = 'public';
+          else if (fs.existsSync('dist')) webDir = 'dist';
+          else if (fs.existsSync('build')) webDir = 'build';
+
+          fs.mkdirSync(webDir, { recursive: true });
+          if (!fs.existsSync(path.join(webDir, 'index.html')) && fs.existsSync('index.html')) {
+            fs.copyFileSync('index.html', path.join(webDir, 'index.html'));
+          }
+
+          const hasConfig = fs.existsSync('capacitor.config.json') || fs.existsSync('capacitor.config.ts') || fs.existsSync('capacitor.config.js');
+          if (!hasConfig) {
+            const cfg = {
+              appId: 'com.green7ai.app',
+              appName: 'Green7AI',
+              webDir: webDir,
+              server: {
+                url: 'https://green7ai.onrender.com/',
+                cleartext: false
+              }
+            };
+            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2));
+          }
+          EOF
 
       - name: Generate Android project
-        run: npx cap add android
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
 
       - name: Generate Leaf App Icons
         run: |
@@ -44,20 +83,18 @@ jobs:
           from pathlib import Path
 
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
-          content = manifest_path.read_text(encoding="utf-8")
-
-          perms = [
-              '<uses-permission android:name="android.permission.INTERNET" />',
-              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
-              '<uses-permission android:name="android.permission.CAMERA" />',
-              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
-          ]
-
-          for p in perms:
-              if p not in content:
-                  content = content.replace("<application", p + "\n    <application", 1)
-
-          manifest_path.write_text(content, encoding="utf-8")
+          if manifest_path.exists():
+              content = manifest_path.read_text(encoding="utf-8")
+              perms = [
+                  '<uses-permission android:name="android.permission.INTERNET" />',
+                  '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+                  '<uses-permission android:name="android.permission.CAMERA" />',
+                  '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              ]
+              for p in perms:
+                  if p not in content:
+                      content = content.replace("<application", p + "\n    <application", 1)
+              manifest_path.write_text(content, encoding="utf-8")
           EOF
 
       - name: Build Debug APK
@@ -71,3 +108,4 @@ jobs:
         with:
           name: Green7AI-test-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          
