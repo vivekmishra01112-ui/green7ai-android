@@ -30,6 +30,15 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Generate Leaf App Icons
+        run: |
+          if [ -f "assets/icon.png" ]; then
+            npx capacitor-assets generate --android --iconBackgroundColor '#0a2e1d'
+          fi
+
+      - name: Sync Capacitor plugins
+        run: npx cap sync android
+
       - name: Add Internet, Mic & Camera permissions
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
